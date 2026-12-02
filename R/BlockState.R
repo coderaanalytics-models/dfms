@@ -379,10 +379,19 @@ build_full_state_matrices <- function(
 #' 
 #' @param A State transition matrix.
 #' @param Q State innovation covariance matrix.
-#' @param tolerance Numerical tolerance for stationarity.
+#' @param tolerance Numerical tolerance for stationarity, convergence of the
+#'   squared Smith iteration, and the relative Lyapunov residual.
 #' 
 #' @return A list containing F_0 and P_0.
-#' 
+#'
+#' @details Uses squared Smith iteration (doubling), which accumulates the
+#'   stationary covariance series without forming a Kronecker system. The
+#'   number of terms in the partial sum doubles at each iteration.
+#'
+#' @references Poloni, F. (2020). Iterative and doubling algorithms for
+#'   Riccati-type matrix equations: A comparative introduction. GAMM-Mitteilungen.
+#'   \doi{10.1002/gamm.202000018}.
+#'
 #' @keywords internal
 initialise_full_state <- function(
 	A,
@@ -402,6 +411,7 @@ initialise_full_state <- function(
 		!is.numeric(A) ||
 		!is.matrix(A) ||
 		nrow(A) != ncol(A) ||
+		nrow(A) == 0L ||
 		any(!is.finite(A))
 	) {
 		stop("A must be a finite square matrix.")
@@ -439,26 +449,46 @@ initialise_full_state <- function(
 		)
 	}
 	
-	# Solve:
-	#
-	# vec(P) = (I - A %x% A)^(-1) vec(Q)
-	# 
-	# Using column-major vectorisation.
-	
-	# TODO replace with Schur-based discrete Lyapunov solver
-	K <- diag(n * n) - kronecker(A, A)
- 
-	P_vec <- solve(K, as.vector(Q))
-	
-	P_0 <- matrix(
-		P_vec,
-		nrow = n,
-		ncol = n
-	)
-	
-	# Remove numerical asymmetry
-	P_0 <- (P_0 + t(P_0)) / 2
-	
+	# Squared Smith iteration for P = A P A' + Q.
+	# At iteration k, B = A^(2^k) and P_0 is the covariance sum
+	# over the first 2^k terms. No n^2 by n^2 matrix is formed.
+	P_0 <- unname(Q)
+	B <- unname(A)
+	converged <- FALSE
+
+	for (i in seq_len(100L)) {
+		P_0 <- P_0 + B %*% P_0 %*% t(B)
+		B <- B %*% B
+
+		if (any(!is.finite(P_0)) || any(!is.finite(B))) {
+			stop("Non-finite iterates in discrete Lyapunov solver.")
+		}
+
+		if (norm(B, "F") <= min(tolerance, sqrt(.Machine$double.eps))) {
+			converged <- TRUE
+			break
+		}
+	}
+
+	if (!converged) {
+		stop("Discrete Lyapunov solver failed to converge.")
+	}
+
+	# Remove numerical asymmetry and check the original equation.
+	P_0 <- P_0 / 2 + t(P_0) / 2
+	APA <- A %*% P_0 %*% t(A)
+	residual <- P_0 - APA - Q
+	residual_norm <- norm(residual, "F")
+	scale <- max(norm(P_0, "F"), norm(APA, "F"), norm(Q, "F"))
+
+	if (
+		!is.finite(residual_norm) ||
+		!is.finite(scale) ||
+		residual_norm > tolerance * scale
+	) {
+		stop("Discrete Lyapunov solution residual exceeds tolerance.")
+	}
+
 	F_0 <- rep(0, n)
 	
 	list(
