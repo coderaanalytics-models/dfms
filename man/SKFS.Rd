@@ -4,7 +4,7 @@
 \alias{SKFS}
 \title{(Fast) Stationary Kalman Filter and Smoother}
 \usage{
-SKFS(X, A, C, Q, R, F_0, P_0, loglik = FALSE)
+SKFS(X, A, C, Q, R, F_0, P_0, loglik = FALSE, contributions = FALSE)
 }
 \arguments{
 \item{X}{numeric data matrix (\eqn{T \times n}{T x n}).}

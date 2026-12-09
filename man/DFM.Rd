@@ -6,9 +6,12 @@
 \usage{
 DFM(
   X,
-  r,
+  r = NULL,
   p = 1L,
   ...,
+  factors = NULL,
+  factor_multiplicities = 1L,
+  factor_orders = NULL,
   idio.ar1 = FALSE,
   quarterly.vars = NULL,
   rQ = c("none", "diagonal", "identity"),
@@ -25,11 +28,25 @@ DFM(
 \arguments{
 \item{X}{a \code{T x n} numeric data matrix or frame of stationary time series. May contain missing values. \emph{Note} that data is internally standardized (scaled and centered) before estimation.}
 
-\item{r}{integer. Number of factors.}
+\item{r}{integer or NULL. Number of factors for the classical DFM. Must be
+NULL when using a block-factor specification through \code{factors}.}
 
-\item{p}{integer. Number of lags in factor VAR.}
+\item{p}{integer. Number of lags in the classical factor VAR. For block
+models this is also the default factor order when \code{factor_orders} is NULL.}
 
 \item{\dots}{(optional) arguments to \code{\link{tsnarmimp}}. The default settings impute internal missing values with a cubic spline and the edges with the median and a 3-period moving average.}
+
+\item{factors}{optional block-factor specification. A character vector or
+named list assigning observed series to factors. When supplied, \code{DFM()}
+estimates the block-factor model instead of the classical unrestricted
+factor model.}
+
+\item{factor_multiplicities}{positive integer or named integer vector giving
+the number of factors represented by each base factor.}
+
+\item{factor_orders}{block-factor VAR orders. May be a positive integer, a
+named integer vector, or an explicit named block specification accepted by
+\code{parse_factor_spec()}. If NULL, \code{p} is used.}
 
 \item{idio.ar1}{logical. Model observation errors as AR(1) processes: \eqn{e_t = \rho e_{t-1} + v_t}{e(t) = rho e(t-1) + v(t)}. \emph{Note} that this substantially increases computation time, and is generally not needed if \code{n} is large (>30). See theoretical vignette for details.}
 
@@ -91,6 +108,7 @@ A list-like object of class 'dfm' with the following elements:
 \item{\code{rm.rows}}{vector of any cases (rows) that were removed beforehand (subject to \code{max.missing} and \code{na.rm.method}). If no cases were removed the slot is \code{NULL}. }
 \item{\code{quarterly.vars}}{names of the quarterly variables (if any).}
 \item{\code{em.method}}{The EM method used.}
+\item{\code{fit.args}}{Evaluated model arguments used to fit the model, stored so that the same model specification can be reused when refitting with new data.}
 \item{\code{call}}{call object obtained from \code{match.call()}.}
 }
 \description{

@@ -520,3 +520,15 @@ test_that("update.dfm does not mutate the original object", {
 
 	expect_equal(fit, original)
 })
+
+
+test_that("update.dfm is registered with stats::update", {
+	method <- getS3method(
+			"update",
+			"dfm",
+			optional = TRUE
+	)
+
+	expect_true(is.function(method))
+	expect_identical(method, dfms:::update.dfm)
+})

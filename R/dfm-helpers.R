@@ -94,6 +94,8 @@ dfm_prepare_data <- function(X, stats = NULL, ...) {
 	ax <- attributes(X)
 	ilX <- is.list(X)
 
+	X <- qM(X)
+	
 	if (is.null(stats)) {
 		stats <- qsu(X)
 		X <- fscale(qM(X), na.rm = TRUE)

@@ -20,6 +20,7 @@ news(object, ...)
   target.vars = NULL,
   series = NULL,
   standardized = FALSE,
+  refit = TRUE,
   ...
 )
 
@@ -49,6 +50,11 @@ news(object, ...)
 \item{series}{optional character vector for naming variables.}
 
 \item{standardized}{logical. Return results on standardized scale?}
+
+\item{refit}{logical. If \code{TRUE}, re-estimate the model on
+\code{comparison} using the original model specification. If \code{FALSE},
+reuse the fitted parameters from \code{object} and update only the latent
+states using the comparison data.}
 
 \item{x}{an object of class 'dfm_news' or 'dfm_news_list'.}
 

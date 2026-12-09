@@ -102,3 +102,56 @@ test_that("dfm_apply_state reuses full state for block models", {
 		))
 	)
 })
+
+
+test_that("dfm_prepare_data stores numeric statistics for logical columns", {
+    set.seed(123)
+
+    X <- data.frame(
+        x1 = rnorm(100),
+        x2 = rnorm(100),
+        x3 = rep(c(TRUE, FALSE), 50)
+    )
+
+    prep <- dfm_prepare_data(X)
+
+    expect_true(all(is.finite(prep$stats[, "Mean"])))
+    expect_true(all(is.finite(prep$stats[, "SD"])))
+
+    expect_equal(prep$stats["x3", "Mean"], 0.5)
+
+    expect_equal(
+        prep$stats["x3", "SD"],
+        sd(as.numeric(X$x3))
+    )
+})
+
+
+test_that("dfm_prepare_data reproduces scaling with stored statistics", {
+    set.seed(123)
+
+    X <- data.frame(
+        x1 = rnorm(100),
+        x2 = rnorm(100),
+        x3 = rep(c(TRUE, FALSE), 50)
+    )
+
+    X$x1[10:15] <- NA_real_
+    X$x3[20:25] <- NA
+
+    original <- dfm_prepare_data(
+        X,
+        max.missing = 1
+    )
+
+    reapplied <- dfm_prepare_data(
+        X,
+        stats = original$stats,
+        max.missing = 1
+    )
+
+    expect_equal(original$X, reapplied$X)
+    expect_equal(original$X_imp, reapplied$X_imp)
+    expect_equal(original$W, reapplied$W)
+    expect_equal(original$stats, reapplied$stats)
+})

@@ -25,6 +25,7 @@ S3method(residuals,dfm)
 S3method(screeplot,ICr)
 S3method(screeplot,dfm)
 S3method(summary,dfm)
+S3method(update,dfm)
 export(.VAR)
 export(DFM)
 export(FIS)
@@ -95,6 +96,7 @@ importFrom(stats,
   screeplot,
   setNames,
   spline,
-  ts.plot
+  ts.plot,
+  update
 )
 useDynLib(dfms, .registration = TRUE)

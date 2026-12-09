@@ -674,33 +674,35 @@ news.dfm <- function(object,
   n_news <- nrow(rel)
 
   # Pre-compute KFS results and shared matrices
+  Res_old <- dfm_news_kfs(X_old, state, 0L)
+	Res_new <- dfm_news_kfs(X_new, state, 0L)
+  
   if(n_news > 0L) {
     t_miss <- rel[, 1L]
     v_miss <- rel[, 2L]
-    lag <- t_fcst - t_miss
-    k <- as.integer(max(c(abs(lag), max(lag) - min(lag))))
-
-    Res_old <- dfm_news_kfs(X_old, state, k)
-    Res_new <- dfm_news_kfs(X_new, state, 0L)
-
+    
     # Pre-compute innovations
     innov <- numeric(n_news)
     for(i in seq_len(n_news)) {
       innov[i] <- X_new[t_miss[i], v_miss[i]] - Res_old$X_sm[t_miss[i], v_miss[i]]
     }
 
-    # Pre-compute P1 (r x n_news)
-    P <- Res_old$P
-    state_dim <- Res_old$state_dim
-    C_use <- Res_old$C
-    R_use <- Res_old$R
-    P1 <- matrix(0, state_dim, n_news)
+    # Pre-compute P1 (state_dim x n_news)
+		state_dim <- Res_old$state_dim
+		C_use <- Res_old$C
+		R_use <- Res_old$R
+		kfs <- Res_old$kfs
+		A <- state$A
+
+		P1 <- matrix(0, state_dim, n_news)
+	
     for(i in seq_len(n_news)) {
-      h <- abs(t_fcst - t_miss[i])
-      m <- max(t_miss[i], t_fcst)
-      idx <- (h * state_dim + 1L):(h * state_dim + state_dim)
-      Pp <- matrix(P[1:state_dim, idx, m], state_dim, state_dim)
-      if(t_miss[i] > t_fcst) Pp <- t(Pp)
+      Pp <- dfm_news_cross_cov(
+				kfs,
+				A,
+				t_fcst,
+				t_miss[i]
+			)
       P1[, i] <- Pp %*% t(C_use[v_miss[i], , drop = FALSE])
     }
 
@@ -708,12 +710,17 @@ news.dfm <- function(object,
     P2 <- matrix(0, n_news, n_news)
     for(i in seq_len(n_news)) {
       for(j in i:n_news) {
-        h <- abs(lag[i] - lag[j])
-        m <- max(t_miss[i], t_miss[j])
-        idx <- (h * state_dim + 1L):(h * state_dim + state_dim)
-        Pp <- matrix(P[1:state_dim, idx, m], state_dim, state_dim)
-        if(t_miss[j] > t_miss[i]) Pp <- t(Pp)
-        WW <- if(v_miss[i] == v_miss[j] && t_miss[i] != t_miss[j]) 0 else R_use[v_miss[i], v_miss[j]]
+        Pp <- dfm_news_cross_cov(
+					kfs,
+					A,
+					t_miss[i],
+					t_miss[j]
+				)
+        WW <- if(t_miss[i] == t_miss[j]) {
+					R_use[v_miss[i], v_miss[j]]
+				} else {
+					0
+				}
         P2[i, j] <- drop(C_use[v_miss[i], , drop = FALSE] %*% Pp %*% t(C_use[v_miss[j], , drop = FALSE])) + WW
       }
     }
@@ -723,19 +730,8 @@ news.dfm <- function(object,
     if(qr(P2)$rank < n_news) stop("P2 is singular; cannot compute news weights")
 
     # Pre-compute P1 %*% solve(P2) for efficiency
-    P1_P2inv <- P1 %*% solve(P2)
+    P1_P2inv <- t(solve(P2, t(P1)))
 
-    # Pre-compute actual and forecasts (shared across targets)
-    actual <- forecast <- rep(NA_real_, n)
-    for(i in seq_len(n_news)) {
-      actual[v_miss[i]] <- X_new[t_miss[i], v_miss[i]]
-      forecast[v_miss[i]] <- Res_old$X_sm[t_miss[i], v_miss[i]]
-    }
-
-  } else {
-    # No new releases
-    Res_old <- dfm_news_kfs(X_old, state, 0L)
-    Res_new <- dfm_news_kfs(X_new, state, 0L)
   }
 
   # Inner function: now only computes target-specific outputs
@@ -1487,6 +1483,7 @@ screeplot.dfm <- function(x, ...) {
 #' 
 #' @return An updated object of class \code{"dfm"}.
 #' 
+#' @importFrom stats update
 #' @export
 update.dfm <- function(
 	object,
