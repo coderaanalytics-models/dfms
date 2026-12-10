@@ -37,7 +37,7 @@ dfm_news_kfs <- function(X, state, k) {
 		Q_aug <- Q
 	}
 	# Stabilize Q if singular (zero variance states)
-	if(any(diag(Q_aug) == 0)) {
+	if(k > 0L && any(diag(Q_aug) == 0)) {
 		diag(Q_aug)[diag(Q_aug) == 0] <- 1e-8
 	}
 
