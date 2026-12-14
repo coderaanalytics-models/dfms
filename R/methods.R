@@ -673,27 +673,24 @@ news.dfm <- function(object,
   rel <- which(is.na(X_old) & !is.na(X_new), arr.ind = TRUE)
   n_news <- nrow(rel)
 
-  # Pre-compute KFS results and shared matrices
-  Res_old <- dfm_news_kfs(X_old, state, 0L)
-	Res_new <- dfm_news_kfs(X_new, state, 0L)
+  # Smooth both vintages using the same state-space parameters
+  Res_old <- dfm_news_kfs(X_old, state)
+	Res_new <- dfm_news_kfs(X_new, state)
   
   if(n_news > 0L) {
     t_miss <- rel[, 1L]
     v_miss <- rel[, 2L]
+
+    kfs <- Res_old$kfs
+    A <- state$A
     
     # Pre-compute innovations
-    innov <- numeric(n_news)
-    for(i in seq_len(n_news)) {
-      innov[i] <- X_new[t_miss[i], v_miss[i]] - Res_old$X_sm[t_miss[i], v_miss[i]]
-    }
-
-    # Pre-compute P1 (state_dim x n_news)
-		state_dim <- Res_old$state_dim
-		C_use <- Res_old$C
-		R_use <- Res_old$R
-		kfs <- Res_old$kfs
-		A <- state$A
-
+    innov <- X_new[rel] - Res_old$X_sm[rel]
+   
+    state_dim <- Res_old$state_dim
+    C_use <- Res_old$C
+    R_use <- Res_old$R
+    
 		P1 <- matrix(0, state_dim, n_news)
 	
     for(i in seq_len(n_news)) {

@@ -1,3 +1,49 @@
+news_kfs_augmented_reference <- function(X, state, k) {
+	d <- ncol(state$C)
+	aug_dim <- d * (k + 1L)
+	idx <- seq_len(d)
+
+	A <- matrix(0, aug_dim, aug_dim)
+	A[idx, idx] <- state$A
+
+	C <- cbind(state$C, matrix(0, nrow(state$C), d * k))
+
+	Q <- matrix(0, aug_dim, aug_dim)
+	Q[idx, idx] <- state$Q
+
+	R <- state$R
+
+	F_0 <- c(state$F_0, rep(0, d * k))
+
+	P_0 <- matrix(0, aug_dim, aug_dim)
+	P_0[idx, idx] <- state$P_0
+
+	if(k > 0L) {
+		lag_idx <- (d + 1L):aug_dim
+
+		A[lag_idx, seq_len(d * k)] <- diag(d * k)
+		diag(P_0)[lag_idx] <- 1e-8
+
+		# Regularisation used by the previous augmented smoother
+		diag(Q)[diag(Q) == 0] <- 1e-8
+	}
+
+	kfs_res <- SKFS(X, A, C, Q, R, F_0, P_0, FALSE)
+
+	list(
+		X_sm = tcrossprod(
+			kfs_res$F_smooth[, idx, drop = FALSE],
+			state$C
+		),
+		P = kfs_res$P_smooth,
+		kfs = kfs_res,
+		C = state$C,
+		R = state$R,
+		state_dim = d
+	)
+}
+
+
 test_that("cross-period covariance matches lag-one smoother covariance", {
 	set.seed(123)
 
@@ -81,7 +127,7 @@ test_that("cross-period covariance matches augmented smoother", {
 	d <- nrow(state$A)
 	k <- 6L
 
-	augmented <- dfm_news_kfs(X, state, k)
+	augmented <- news_kfs_augmented_reference(X, state, k)
 
 	for(t in 10:50) {
 		for(h in 0:k) {

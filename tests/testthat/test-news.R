@@ -546,3 +546,50 @@ test_that("news.dfm fixed-parameter and refitted news can differ", {
 		)
 	)
 })
+
+
+test_that("news smoother preserves structural zero innovation variances", {
+  state <- list(
+    A = matrix(c(0.65, 1, -0.2, 0), 2, 2),
+    C = matrix(c(1, 0), 1, 2),
+    Q = diag(c(0.15, 0)),
+    R = matrix(0.1, 1, 1),
+    F_0 = c(0, 0),
+    P_0 = diag(2)
+  )
+
+  X <- matrix(c(0.3, NA, -0.2, 0.4, NA, 0.1), ncol = 1)
+
+  reference <- SKFS(
+    X,
+    state$A,
+    state$C,
+    state$Q,
+    state$R,
+    state$F_0,
+    state$P_0,
+    FALSE
+  )
+
+  result <- dfm_news_kfs(X, state)
+
+  expect_equal(
+    result$X_sm,
+    tcrossprod(reference$F_smooth, state$C),
+    tolerance = 1e-12
+  )
+
+  expect_equal(
+    result$kfs$P_smooth,
+    reference$P_smooth,
+    tolerance = 1e-12
+  )
+
+  expect_equal(
+    result$kfs$P_pred,
+    reference$P_pred,
+    tolerance = 1e-12
+  )
+
+  expect_equal(result$state_dim, 2L)
+})
